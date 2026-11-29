@@ -3,6 +3,7 @@ package com.goaltracker.listener;
 import com.goaltracker.dao.GoalDAO;
 import com.goaltracker.dao.GoalTypeDAO;
 import com.goaltracker.dao.UserDAO;
+import com.goaltracker.exception.AppException;
 import com.goaltracker.model.Goal;
 import com.goaltracker.model.GoalType;
 import com.goaltracker.model.Role;
@@ -14,8 +15,12 @@ import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
 import jakarta.servlet.annotation.WebListener;
+import java.io.IOException;
+import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Runs at application startup: creates the default admin and starts a background thread that
@@ -24,19 +29,27 @@ import java.util.concurrent.*;
 @WebListener
 public class AppInitListener implements ServletContextListener {
     public static final String REMINDERS = "reminders";
+    private static final Logger LOGGER = Logger.getLogger(AppInitListener.class.getName());
     private ScheduledExecutorService scheduler;
 
     @Override
     public void contextInitialized(ServletContextEvent sce) {
         ServletContext ctx = sce.getServletContext();
+        LOGGER.info("Tempo application starting");
         try {
             SchemaInit.run();
             seedGoalTypes();
-            ctx.log("[Tempo] Database ready.");
-        } catch (Exception e) {
-            ctx.log("[Tempo] DATABASE SETUP FAILED.", e);
+            LOGGER.info("Database ready");
+        } catch (IOException | SQLException | AppException e) {
+            LOGGER.log(Level.SEVERE, "Tempo database setup failed", e);
+            throw new IllegalStateException("Tempo database setup failed", e);
         }
-        createDefaultAdmin(ctx);
+        try {
+            createDefaultAdmin();
+        } catch (AppException e) {
+            LOGGER.log(Level.SEVERE, "Could not create default admin account", e);
+            throw new IllegalStateException("Could not create default admin account", e);
+        }
 
         Map<Integer, List<String>> reminders = new ConcurrentHashMap<>();
         ctx.setAttribute(REMINDERS, reminders);
@@ -51,12 +64,32 @@ public class AppInitListener implements ServletContextListener {
 
     @Override
     public void contextDestroyed(ServletContextEvent sce) {
-        if (scheduler != null) scheduler.shutdownNow();
-        DBUtil.shutdown();
+        LOGGER.info("Tempo application stopping");
+        if (scheduler != null) {
+            scheduler.shutdown();
+            try {
+                if (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) {
+                    LOGGER.warning("Reminder scheduler did not stop in time; forcing shutdown");
+                    scheduler.shutdownNow();
+                    if (!scheduler.awaitTermination(5, TimeUnit.SECONDS))
+                        LOGGER.warning("Reminder scheduler did not terminate after forced shutdown");
+                }
+            } catch (InterruptedException e) {
+                scheduler.shutdownNow();
+                Thread.currentThread().interrupt();
+                LOGGER.log(Level.WARNING, "Interrupted while stopping reminder scheduler", e);
+            }
+        }
+        try {
+            DBUtil.shutdown();
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not shut down database", e);
+        }
+        LOGGER.info("Tempo application stopped");
     }
 
     /** Inserts the starter goal types the first time the app runs against an empty database. */
-    private void seedGoalTypes() throws Exception {
+    private void seedGoalTypes() throws AppException {
         GoalTypeDAO dao = new GoalTypeDAO();
         if (!dao.findAll().isEmpty()) return;
         String[][] seeds = {
@@ -74,26 +107,23 @@ public class AppInitListener implements ServletContextListener {
         }
     }
 
-    private void createDefaultAdmin(ServletContext ctx) {
-        try {
-            UserDAO dao = new UserDAO();
-            if (!dao.adminExists()) {
-                User admin = new User();
-                admin.setName("Administrator");
-                admin.setEmail("admin@tempo.app");
-                String envPassword = System.getenv("ADMIN_PASSWORD");   // set this when hosting publicly
-                boolean custom = envPassword != null && envPassword.length() >= 6;
-                admin.setPasswordHash(PasswordUtil.hash(custom ? envPassword : "Admin@123"));
-                admin.setRole(Role.ADMIN);
-                dao.create(admin);
-                ctx.log("[Tempo] Default admin created: admin@tempo.app");
-            }
-        } catch (Exception e) {
-            ctx.log("[Tempo] Could not create default admin.", e);
+    private void createDefaultAdmin() throws AppException {
+        UserDAO dao = new UserDAO();
+        if (!dao.adminExists()) {
+            User admin = new User();
+            admin.setName("Administrator");
+            admin.setEmail("admin@tempo.app");
+            String envPassword = System.getenv("ADMIN_PASSWORD");
+            boolean custom = envPassword != null && envPassword.length() >= 6;
+            admin.setPasswordHash(PasswordUtil.hash(custom ? envPassword : "Admin@123"));
+            admin.setRole(Role.ADMIN);
+            dao.create(admin);
+            LOGGER.info("Default admin created: admin@tempo.app");
         }
     }
 
     private void refresh(Map<Integer, List<String>> reminders) {
+        LOGGER.info("Refreshing deadline reminders");
         try {
             Map<Integer, List<String>> fresh = new HashMap<>();
             for (Goal g : new GoalDAO().findDueSoon(3)) {
@@ -103,8 +133,9 @@ public class AppInitListener implements ServletContextListener {
             }
             reminders.keySet().retainAll(fresh.keySet());
             fresh.forEach((userId, list) -> reminders.put(userId, List.copyOf(list)));
-        } catch (Exception e) {
-            System.err.println("[Tempo] Reminder refresh failed: " + e.getMessage());
+            LOGGER.info("Deadline reminder refresh completed");
+        } catch (AppException e) {
+            LOGGER.log(Level.SEVERE, "Deadline reminder refresh failed", e);
         }
     }
 }

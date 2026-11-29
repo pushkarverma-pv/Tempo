@@ -6,8 +6,11 @@ import com.goaltracker.util.DBUtil;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class TimeLogDAO implements CrudDao<TimeLog> {
+    private static final Logger LOGGER = Logger.getLogger(TimeLogDAO.class.getName());
 
     private static final String BASE =
         "SELECT t.id, t.goal_id, t.start_time, t.end_time, t.duration_minutes, g.name AS goal_name, g.user_id "
@@ -54,11 +57,55 @@ public class TimeLogDAO implements CrudDao<TimeLog> {
                 c.commit();
                 return id;
             } catch (SQLException e) {
-                c.rollback();
+                rollback(c, e);
                 throw e;
             }
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not save time log", e);
             throw new AppException("Could not save time log", e);
+        }
+    }
+
+    @Override
+    public boolean update(TimeLog t) throws AppException {
+        try (Connection c = DBUtil.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                int previousGoalId;
+                try (PreparedStatement find = c.prepareStatement("SELECT goal_id FROM time_logs WHERE id = ?")) {
+                    find.setInt(1, t.getId());
+                    try (ResultSet rs = find.executeQuery()) {
+                        if (!rs.next()) {
+                            c.rollback();
+                            return false;
+                        }
+                        previousGoalId = rs.getInt(1);
+                    }
+                }
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE time_logs SET goal_id = ?, start_time = ?, end_time = ?, duration_minutes = ? WHERE id = ?")) {
+                    ps.setInt(1, t.getGoalId());
+                    ps.setTimestamp(2, Timestamp.valueOf(t.getStart()));
+                    ps.setTimestamp(3, Timestamp.valueOf(t.getEnd()));
+                    ps.setInt(4, t.getDurationMinutes());
+                    ps.setInt(5, t.getId());
+                    ps.executeUpdate();
+                }
+                updateStatus(c, REOPEN_IF_BELOW, previousGoalId);
+                updateStatus(c, COMPLETE_IF_REACHED, previousGoalId);
+                if (previousGoalId != t.getGoalId()) {
+                    updateStatus(c, REOPEN_IF_BELOW, t.getGoalId());
+                    updateStatus(c, COMPLETE_IF_REACHED, t.getGoalId());
+                }
+                c.commit();
+                return true;
+            } catch (SQLException e) {
+                rollback(c, e);
+                throw e;
+            }
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not update time log", e);
+            throw new AppException("Could not update time log", e);
         }
     }
 
@@ -78,10 +125,11 @@ public class TimeLogDAO implements CrudDao<TimeLog> {
                 c.commit();
                 return true;
             } catch (SQLException e) {
-                c.rollback();
+                rollback(c, e);
                 throw e;
             }
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not delete time log", e);
             throw new AppException("Could not delete time log", e);
         }
     }
@@ -118,6 +166,7 @@ public class TimeLogDAO implements CrudDao<TimeLog> {
             }
             return list;
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not load time logs", e);
             throw new AppException("Could not load time logs", e);
         }
     }
@@ -130,6 +179,7 @@ public class TimeLogDAO implements CrudDao<TimeLog> {
              ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getLong(1) / 60.0 : 0;
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not load usage stats", e);
             throw new AppException("Could not load usage stats", e);
         }
     }
@@ -144,6 +194,7 @@ public class TimeLogDAO implements CrudDao<TimeLog> {
             while (rs.next()) result.put(rs.getString("name"), round(rs.getLong("m") / 60.0));
             return result;
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not load usage stats", e);
             throw new AppException("Could not load usage stats", e);
         }
     }
@@ -161,7 +212,16 @@ public class TimeLogDAO implements CrudDao<TimeLog> {
             }
             return result;
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not load usage stats", e);
             throw new AppException("Could not load usage stats", e);
+        }
+    }
+
+    private void rollback(Connection c, SQLException cause) {
+        try {
+            c.rollback();
+        } catch (SQLException rollbackFailure) {
+            cause.addSuppressed(rollbackFailure);
         }
     }
 

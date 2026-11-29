@@ -43,3 +43,8 @@ CREATE TABLE IF NOT EXISTS time_logs (
   CONSTRAINT chk_log_times CHECK (end_time > start_time),
   FOREIGN KEY (goal_id) REFERENCES goals(id) ON DELETE CASCADE
 );
+
+CREATE INDEX idx_goals_user_id ON goals(user_id);
+CREATE INDEX idx_goals_deadline ON goals(deadline);
+CREATE INDEX idx_time_logs_goal_id ON time_logs(goal_id);
+CREATE INDEX idx_time_logs_start_time ON time_logs(start_time);

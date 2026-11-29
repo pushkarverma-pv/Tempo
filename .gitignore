@@ -11,3 +11,4 @@ data/
 *.mv.db
 *.trace.db
 .DS_Store
+node_modules/

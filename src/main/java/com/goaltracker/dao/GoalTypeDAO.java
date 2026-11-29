@@ -7,8 +7,11 @@ import com.goaltracker.util.DBUtil;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class GoalTypeDAO implements CrudDao<GoalType> {
+    private static final Logger LOGGER = Logger.getLogger(GoalTypeDAO.class.getName());
 
     private GoalType map(ResultSet rs) throws SQLException {
         GoalType t = new GoalType();
@@ -30,6 +33,7 @@ public class GoalTypeDAO implements CrudDao<GoalType> {
             try (ResultSet keys = ps.getGeneratedKeys()) { return keys.next() ? keys.getInt(1) : 0; }
         } catch (SQLException e) {
             if (DBUtil.isIntegrityViolation(e)) throw new ValidationException("A goal type with that name already exists");
+            LOGGER.log(Level.SEVERE, "Could not save goal type", e);
             throw new AppException("Could not save goal type", e);
         }
     }
@@ -40,6 +44,7 @@ public class GoalTypeDAO implements CrudDao<GoalType> {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) { return rs.next() ? map(rs) : null; }
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not load goal type", e);
             throw new AppException("Could not load goal type", e);
         }
     }
@@ -53,7 +58,24 @@ public class GoalTypeDAO implements CrudDao<GoalType> {
             while (rs.next()) list.add(map(rs));
             return list;
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not load goal types", e);
             throw new AppException("Could not load goal types", e);
+        }
+    }
+
+    @Override
+    public boolean update(GoalType t) throws AppException {
+        String sql = "UPDATE goal_types SET name = ?, metric = ?, max_target_hours = ? WHERE id = ?";
+        try (Connection c = DBUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, t.getName());
+            ps.setString(2, t.getMetric());
+            ps.setInt(3, t.getMaxTargetHours());
+            ps.setInt(4, t.getId());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            if (DBUtil.isIntegrityViolation(e)) throw new ValidationException("A goal type with that name already exists");
+            LOGGER.log(Level.SEVERE, "Could not update goal type", e);
+            throw new AppException("Could not update goal type", e);
         }
     }
 
@@ -63,6 +85,7 @@ public class GoalTypeDAO implements CrudDao<GoalType> {
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not delete goal type", e);
             throw new AppException("Could not delete goal type", e);
         }
     }

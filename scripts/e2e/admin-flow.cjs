@@ -91,24 +91,25 @@ async function run() {
       const row = rowFor(admin.page, secondAdminEmail);
       secondAdminId = await row.locator('form[action$="/admin/user/toggle"] input[name="id"]').inputValue();
       await login(secondAdmin.page, secondAdminEmail);
-      const toggle = await secondAdmin.page.evaluate(async ({ actionUrl, id }) => {
+      const csrfToken = await secondAdmin.page.locator('form[action$="/admin/user/toggle"] input[name="csrfToken"]').first().inputValue();
+      const toggle = await secondAdmin.page.evaluate(async ({ actionUrl, id, csrfToken }) => {
         const response = await fetch(actionUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ id }),
+          body: new URLSearchParams({ id, csrfToken }),
           credentials: 'same-origin'
         });
         return { status: response.status, body: await response.text() };
-      }, { actionUrl: url('admin/user/toggle'), id: secondAdminId });
-      const deleteResponse = await secondAdmin.page.evaluate(async ({ actionUrl, id }) => {
+      }, { actionUrl: url('admin/user/toggle'), id: secondAdminId, csrfToken });
+      const deleteResponse = await secondAdmin.page.evaluate(async ({ actionUrl, id, csrfToken }) => {
         const response = await fetch(actionUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ id }),
+          body: new URLSearchParams({ id, csrfToken }),
           credentials: 'same-origin'
         });
         return { status: response.status, body: await response.text() };
-      }, { actionUrl: url('admin/user/delete'), id: secondAdminId });
+      }, { actionUrl: url('admin/user/delete'), id: secondAdminId, csrfToken });
       await secondAdmin.page.reload({ waitUntil: 'domcontentloaded' });
       const body = await secondAdmin.page.locator('body').innerText();
       const ownRow = await rowFor(secondAdmin.page, secondAdminEmail).innerText();

@@ -10,11 +10,12 @@
   </section>
   <section class="auth-form">
     <form method="post" action="${ctx}/login" class="card">
+      <%@ include file="_csrf.jspf" %>
       <h2>Sign in</h2>
-      <c:if test="${not empty error}"><div class="flash error"><c:out value="${error}"/></div></c:if>
-      <c:if test="${not empty success}"><div class="flash ok"><c:out value="${success}"/></div></c:if>
-      <label>Email<input type="email" name="email" required autofocus></label>
-      <label>Password<input type="password" name="password" required></label>
+      <c:if test="${not empty error}"><div class="flash error" role="status" aria-live="polite"><c:out value="${error}"/></div></c:if>
+      <c:if test="${not empty success}"><div class="flash ok" role="status" aria-live="polite"><c:out value="${success}"/></div></c:if>
+      <label>Email<input type="email" name="email" autocomplete="username" required autofocus></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
       <button class="btn" type="submit">Sign in</button>
       <p class="muted">New here? <a href="${ctx}/register">Create an account</a></p>
     </form>

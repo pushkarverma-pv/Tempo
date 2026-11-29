@@ -121,8 +121,13 @@ async function run() {
     });
 
     await check('A user cannot delete another user’s goal or time log', async () => {
-      const goalResponse = await owner.context.request.post(url('user/goal/delete'), { form: { id: other.goalId } });
-      const logResponse = await owner.context.request.post(url('user/log/delete'), { form: { id: other.logId } });
+      const csrfToken = await owner.page.locator('form[action$="/user/goal/add"] input[name="csrfToken"]').inputValue();
+      const goalResponse = await owner.context.request.post(url('user/goal/delete'), {
+        form: { id: other.goalId, csrfToken }
+      });
+      const logResponse = await owner.context.request.post(url('user/log/delete'), {
+        form: { id: other.logId, csrfToken }
+      });
       await other.page.reload({ waitUntil: 'domcontentloaded' });
       const body = await other.page.locator('body').innerText();
       return {

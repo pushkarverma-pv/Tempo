@@ -6,11 +6,13 @@ import com.goaltracker.exception.ValidationException;
 import com.goaltracker.listener.AppInitListener;
 import com.goaltracker.model.*;
 import com.goaltracker.service.ProgressService;
+import com.goaltracker.util.CsvUtil;
 import com.goaltracker.util.Validator;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -28,11 +30,17 @@ public class UserServlet extends HttpServlet {
     @SuppressWarnings("unchecked")
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         User user = (User) req.getSession().getAttribute("user");
+        if ("/export".equals(req.getPathInfo())) {
+            exportLogs(resp, user);
+            return;
+        }
         try {
             List<Goal> myGoals = goals.findByUser(user.getId());
             req.setAttribute("goals", myGoals);
             req.setAttribute("activeGoals", myGoals.stream().filter(g -> !g.isCompleted()).toList());
-            req.setAttribute("logs", logs.findByUser(user.getId()));
+            List<TimeLog> myLogs = logs.findByUser(user.getId());
+            req.setAttribute("logs", myLogs);
+            req.setAttribute("streaks", progress.streaks(myLogs));
             req.setAttribute("types", types.findAll());
             req.setAttribute("summary", progress.summarize(myGoals));
 
@@ -40,6 +48,29 @@ public class UserServlet extends HttpServlet {
             req.setAttribute("reminders", reminders == null ? List.of() : reminders.getOrDefault(user.getId(), List.of()));
             req.getRequestDispatcher("/WEB-INF/views/user/dashboard.jsp").forward(req, resp);
         } catch (AppException e) {
+            throw new ServletException(e);
+        }
+    }
+
+    private void exportLogs(HttpServletResponse resp, User user) throws IOException, ServletException {
+        try {
+            List<TimeLog> myLogs = logs.findByUser(user.getId());
+            resp.setContentType("text/csv; charset=UTF-8");
+            resp.setHeader("Content-Disposition", "attachment; filename=\"tempo-logs.csv\"");
+            PrintWriter writer = resp.getWriter();
+            writer.println("goal,start,end,duration_minutes");
+            for (TimeLog timeLog : myLogs) {
+                writer.print(CsvUtil.escape(timeLog.getGoalName()));
+                writer.print(',');
+                writer.print(CsvUtil.escape(timeLog.getStart().toString()));
+                writer.print(',');
+                writer.print(CsvUtil.escape(timeLog.getEnd().toString()));
+                writer.print(',');
+                writer.println(timeLog.getDurationMinutes());
+            }
+            writer.flush();
+        } catch (AppException e) {
+            log("Could not export time logs", e);
             throw new ServletException(e);
         }
     }

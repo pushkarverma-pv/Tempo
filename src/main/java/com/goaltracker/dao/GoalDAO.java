@@ -7,8 +7,11 @@ import java.sql.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class GoalDAO implements CrudDao<Goal> {
+    private static final Logger LOGGER = Logger.getLogger(GoalDAO.class.getName());
 
     /** Goals joined with their type name and total logged minutes. */
     private static final String BASE =
@@ -42,6 +45,7 @@ public class GoalDAO implements CrudDao<Goal> {
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) { return keys.next() ? keys.getInt(1) : 0; }
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not create goal", e);
             throw new AppException("Could not create goal", e);
         }
     }
@@ -77,7 +81,26 @@ public class GoalDAO implements CrudDao<Goal> {
             }
             return list;
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not load goals", e);
             throw new AppException("Could not load goals", e);
+        }
+    }
+
+    @Override
+    public boolean update(Goal g) throws AppException {
+        String sql = "UPDATE goals SET user_id = ?, goal_type_id = ?, name = ?, target_hours = ?, deadline = ?, status = ? WHERE id = ?";
+        try (Connection c = DBUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, g.getUserId());
+            if (g.getGoalTypeId() == 0) ps.setNull(2, Types.INTEGER); else ps.setInt(2, g.getGoalTypeId());
+            ps.setString(3, g.getName());
+            ps.setDouble(4, g.getTargetHours());
+            ps.setDate(5, Date.valueOf(g.getDeadline()));
+            ps.setString(6, g.getStatus());
+            ps.setInt(7, g.getId());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not update goal", e);
+            throw new AppException("Could not update goal", e);
         }
     }
 
@@ -87,6 +110,7 @@ public class GoalDAO implements CrudDao<Goal> {
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;   // time_logs rows go with it (ON DELETE CASCADE)
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not delete goal", e);
             throw new AppException("Could not delete goal", e);
         }
     }

@@ -1,5 +1,9 @@
 # Tempo - Time Management and Goal Setting Tool
 
+[![Build](https://github.com/pushkarverma-pv/Tempo/actions/workflows/build.yml/badge.svg)](https://github.com/pushkarverma-pv/Tempo/actions/workflows/build.yml)
+
+Live demo: `<RENDER_URL>`
+
 Java Servlets + JSP + JDBC web application (Maven WAR, Tomcat 10.1, Java 25 LTS+).
 Database: embedded **H2** by default (zero setup) or **MySQL 8** (one line to switch).
 
@@ -7,8 +11,17 @@ Database: embedded **H2** by default (zero setup) or **MySQL 8** (one line to sw
 **Course:** Java Programming, Galgotias University x GUVI-HCL, B.Tech CSE (2029 batch) - Topic 66
 
 ## What it does
-- **User:** register / sign in, set goals (name, type, target hours, deadline), log time (start, end, goal), see progress bars and a summary, get deadline reminders. A goal completes automatically when logged time reaches its target.
+- **User:** register / sign in, set goals (name, type, target hours, deadline), log time (start, end, goal), see progress bars and a summary, get deadline reminders, export time logs as CSV, and track current and longest activity streaks. Change password at any time. Passwords use BCrypt, with automatic upgrade for existing SHA-256 hashes, and all POST forms are protected by CSRF tokens.
 - **Admin:** configure goal types / tracking metric / target cap, add - deactivate - delete accounts, view usage totals and charts.
+
+## Project structure
+Tempo follows a layered Java Servlet/JSP architecture: JSP views and filters -> servlets -> progress service -> DAO classes -> JDBC/HikariCP -> H2/MySQL. Startup lifecycle and reminder scheduling are isolated in the listener package. See [docs/architecture.md](docs/architecture.md).
+
+## Database design
+The normalized four-table schema separates users, goal types, goals and time logs, with cascading goal/user deletion and indexes for ownership, deadlines and log lookups. See [docs/database.md](docs/database.md).
+
+## UI & responsiveness
+The mobile-first interface adapts from 360px through tablet and desktop widths, with wrapped navigation, auto-fit grids, contained table scrolling and responsive charts. See [docs/ui-design.md](docs/ui-design.md).
 
 Default admin (created on first start): `admin@tempo.app` / `Admin@123`
 (set the environment variable `ADMIN_PASSWORD` before the first start to use a different password).
@@ -18,7 +31,7 @@ Default admin (created on first start): `admin@tempo.app` / `Admin@123`
 Needs: JDK 25+, Maven, Tomcat 10.1 (Tomcat 9 or older will not work - the code uses `jakarta.*`).
 
 ```
-mvn clean package            # runs the unit tests and builds target/tempo.war
+mvn clean verify             # runs tests, creates target/tempo.war and the JaCoCo report
 ```
 Copy `target/tempo.war` into Tomcat's `webapps/` folder, start Tomcat, open http://localhost:8080/tempo
 
@@ -46,7 +59,19 @@ To keep data permanently, create a free hosted MySQL (for example Aiven or TiDB 
 `DB_URL` (format `jdbc:mysql://HOST:PORT/DBNAME?sslMode=REQUIRED`), `DB_USER`, `DB_PASSWORD`.
 
 ## Tests
-`mvn test` runs JUnit 5 tests for `Validator`, `PasswordUtil`, `JsonUtil`, `Goal` and `ProgressService`.
+Run `mvn clean test` to execute the JUnit 5 test suite. It covers:
+- Unit tests: `GoalTest`, `ProgressServiceTest`, `JsonUtilTest`, `PasswordUtilTest`, `ValidatorTest`, `CsrfUtilTest`, and `CsvUtilTest`.
+- H2 DAO integration tests: `UserDAOTest`, `GoalDAOTest`, `GoalTypeDAOTest`, and `TimeLogDAOTest`.
+
+The test database is an in-memory H2 instance and is cleaned between tests. `mvn clean verify` writes the coverage report to `target/site/jacoco/index.html`.
+Coverage: **45.21% line coverage** in the latest `mvn clean verify` run.
+
+## Screenshots
+![Tempo user dashboard](docs/screenshots/user-dashboard-desktop.png)
+![Tempo admin dashboard](docs/screenshots/admin-dashboard-desktop.png)
+![Tempo user dashboard on mobile](docs/screenshots/user-dashboard-mobile.png)
+
+Additional page screenshots are stored in `docs/screenshots/`. Generate or refresh them with `node scripts/screenshots.cjs` while Tempo is running locally.
 
 ## Rubric B mapping
 | Rubric item | Where in the code |
@@ -55,10 +80,11 @@ To keep data permanently, create a free hosted MySQL (for example Aiven or TiDB 
 | Core Java: OOP | `BaseEntity` (abstract) -> `User`, `Goal`, `GoalType`, `TimeLog`; `CrudDao<T>` interface; polymorphic `describe()` |
 | Core Java: Collections | `ProgressService` (streams, `groupingBy` into `TreeMap`), `LinkedHashMap` chart data, `ConcurrentHashMap` reminders |
 | Core Java: Exceptions | `AppException` -> `ValidationException`; `Validator` |
-| Core Java: Threads | `AppInitListener` - `ScheduledExecutorService` deadline-reminder thread |
-| JDBC | `dao/*` - `PreparedStatement` CRUD; transactions in `UserDAO.delete`, `TimeLogDAO.create/delete` |
-| Servlets and web integration | `AuthServlet`, `UserServlet`, `AdminServlet`, `AuthFilter` (role check), `HttpSession`, JSP + JSTL |
-| Code quality and testing | layered code, Javadoc per class, `src/test` |
-
-## Known limits
-Salted SHA-256 instead of BCrypt; no CSRF tokens; no password reset or change-password page.
+| Core Java: Threads and logging | `AppInitListener` - cleanly shut down `ScheduledExecutorService`; `java.util.logging` for lifecycle, reminders, authentication and database errors |
+| Database design and connectivity | Four-table normalized `schema.sql`; HikariCP pooling in `DBUtil`; H2/MySQL switch and environment overrides; indexes and transactional DAO operations |
+| JDBC and transactions | `dao/*` - create/find/update/delete with pooled `PreparedStatement`; transactional `UserDAO.delete` and `TimeLogDAO.create/update/delete`; H2 DAO integration tests |
+| Authentication and security | BCrypt with legacy SHA-256 migration in `PasswordUtil`; per-session CSRF tokens in `CsrfFilter`; `AuthFilter` role checks; password changes for users and admins |
+| User features | `UserServlet` - CSV export and streak summaries through `ProgressService` |
+| Servlets and web integration | `AuthServlet`, `UserServlet`, `AdminServlet`, `PasswordServlet`, `HttpSession`, JSP + JSTL |
+| UI design and responsiveness | Mobile-first CSS variables, 360/768/1280 layouts, accessible forms, contained tables, responsive Chart.js charts and labelled navigation |
+| Code quality and testing | JUnit 5 unit and DAO integration tests; JaCoCo report at `target/site/jacoco/index.html`; GitHub Actions `mvn -B clean verify` |

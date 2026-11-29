@@ -29,15 +29,21 @@ public final class Validator {
         return v;
     }
 
+    public static String requirePasswordConfirmation(String password, String confirmation) throws ValidationException {
+        password = requirePassword(password);
+        if (!password.equals(confirmation)) throw new ValidationException("Passwords do not match");
+        return password;
+    }
+
     public static int requireId(String v, String field) throws ValidationException {
         try { return Integer.parseInt(v.trim()); }
-        catch (RuntimeException e) { throw new ValidationException("Invalid " + field); }
+        catch (NumberFormatException | NullPointerException e) { throw new ValidationException("Invalid " + field); }
     }
 
     public static double requirePositive(String v, String field, double max) throws ValidationException {
         double d;
         try { d = Double.parseDouble(v.trim()); }
-        catch (RuntimeException e) { throw new ValidationException(field + " must be a number"); }
+        catch (NumberFormatException | NullPointerException e) { throw new ValidationException(field + " must be a number"); }
         if (d <= 0 || d > max) throw new ValidationException(field + " must be between 0 and " + (int) max);
         return d;
     }

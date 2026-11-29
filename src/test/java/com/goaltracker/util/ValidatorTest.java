@@ -40,6 +40,13 @@ class ValidatorTest {
     }
 
     @Test
+    void passwordConfirmationUsesRegistrationRules() throws ValidationException {
+        assertEquals("secret1", Validator.requirePasswordConfirmation("secret1", "secret1"));
+        assertThrows(ValidationException.class, () -> Validator.requirePasswordConfirmation("12345", "12345"));
+        assertThrows(ValidationException.class, () -> Validator.requirePasswordConfirmation("secret1", "different"));
+    }
+
+    @Test
     void requireIdParsesNumbersOnly() throws ValidationException {
         assertEquals(42, Validator.requireId(" 42 ", "goal"));
         assertThrows(ValidationException.class, () -> Validator.requireId("abc", "goal"));

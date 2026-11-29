@@ -8,8 +8,11 @@ import com.goaltracker.util.DBUtil;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class UserDAO implements CrudDao<User> {
+    private static final Logger LOGGER = Logger.getLogger(UserDAO.class.getName());
 
     private User map(ResultSet rs) throws SQLException {
         User u = new User();
@@ -35,6 +38,7 @@ public class UserDAO implements CrudDao<User> {
             try (ResultSet keys = ps.getGeneratedKeys()) { return keys.next() ? keys.getInt(1) : 0; }
         } catch (SQLException e) {
             if (DBUtil.isIntegrityViolation(e)) throw new ValidationException("That email is already registered");
+            LOGGER.log(Level.SEVERE, "Could not create user", e);
             throw new AppException("Could not create user", e);
         }
     }
@@ -53,6 +57,7 @@ public class UserDAO implements CrudDao<User> {
             ps.setString(1, param);
             try (ResultSet rs = ps.executeQuery()) { return rs.next() ? map(rs) : null; }
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not load user", e);
             throw new AppException("Could not load user", e);
         }
     }
@@ -66,6 +71,7 @@ public class UserDAO implements CrudDao<User> {
             while (rs.next()) list.add(map(rs));
             return list;
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not load users", e);
             throw new AppException("Could not load users", e);
         }
     }
@@ -76,6 +82,7 @@ public class UserDAO implements CrudDao<User> {
              ResultSet rs = ps.executeQuery()) {
             return rs.next() && rs.getInt(1) > 0;
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not check admin account", e);
             throw new AppException("Could not check admin account", e);
         }
     }
@@ -87,6 +94,25 @@ public class UserDAO implements CrudDao<User> {
             ps.setInt(2, id);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not update user status", e);
+            throw new AppException("Could not update user", e);
+        }
+    }
+
+    @Override
+    public boolean update(User u) throws AppException {
+        String sql = "UPDATE users SET name = ?, email = ?, password_hash = ?, role = ?, active = ? WHERE id = ?";
+        try (Connection c = DBUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, u.getName());
+            ps.setString(2, u.getEmail());
+            ps.setString(3, u.getPasswordHash());
+            ps.setString(4, u.getRole().name());
+            ps.setBoolean(5, u.isActive());
+            ps.setInt(6, u.getId());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            if (DBUtil.isIntegrityViolation(e)) throw new ValidationException("That email is already registered");
+            LOGGER.log(Level.SEVERE, "Could not update user", e);
             throw new AppException("Could not update user", e);
         }
     }
@@ -106,11 +132,20 @@ public class UserDAO implements CrudDao<User> {
                 c.commit();
                 return rows > 0;
             } catch (SQLException e) {
-                c.rollback();
+                rollback(c, e);
                 throw e;
             }
         } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Could not delete user", e);
             throw new AppException("Could not delete user", e);
+        }
+    }
+
+    private void rollback(Connection c, SQLException cause) {
+        try {
+            c.rollback();
+        } catch (SQLException rollbackFailure) {
+            cause.addSuppressed(rollbackFailure);
         }
     }
 }

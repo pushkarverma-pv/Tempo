@@ -3,12 +3,10 @@ package com.goaltracker.filter;
 import com.goaltracker.model.Role;
 import com.goaltracker.model.User;
 import jakarta.servlet.*;
-import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 
 /** Protects /user/* and /admin/*: login required, and the role must match the area. */
-@WebFilter(urlPatterns = {"/user/*", "/admin/*"})
 public class AuthFilter implements Filter {
 
     @Override
@@ -21,7 +19,7 @@ public class AuthFilter implements Filter {
 
         if (user == null) { resp.sendRedirect(ctx + "/login"); return; }
 
-        boolean adminArea = req.getServletPath().equals("/admin");
+        boolean adminArea = req.getServletPath().equals("/admin") || req.getServletPath().startsWith("/admin/");
         if (adminArea && user.getRole() != Role.ADMIN) { resp.sendError(HttpServletResponse.SC_FORBIDDEN, "Admins only"); return; }
         if (!adminArea && user.getRole() == Role.ADMIN) { resp.sendRedirect(ctx + "/admin/dashboard"); return; }
 

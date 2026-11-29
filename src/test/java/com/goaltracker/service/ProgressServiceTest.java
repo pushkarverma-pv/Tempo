@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.goaltracker.model.Goal;
 import com.goaltracker.model.ProgressSummary;
+import com.goaltracker.model.StreakSummary;
+import com.goaltracker.model.TimeLog;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -61,5 +64,60 @@ class ProgressServiceTest {
         assertEquals(List.of("Fitness", "Study"), List.copyOf(s.getByType().keySet()));
         assertEquals(2L, s.getByType().get("Study"));
         assertEquals(1L, s.getByType().get("Fitness"));
+    }
+
+    @Test
+    void streaksAreZeroWhenThereAreNoLogs() {
+        StreakSummary streaks = service.streaks(List.of());
+        assertEquals(0, streaks.getCurrent());
+        assertEquals(0, streaks.getLongest());
+    }
+
+    @Test
+    void currentStreakCountsFromTodayWhenThereIsALogToday() {
+        StreakSummary streaks = service.streaks(List.of(
+                log(LocalDate.now()), log(LocalDate.now().minusDays(1)),
+                log(LocalDate.now().minusDays(3))));
+        assertEquals(2, streaks.getCurrent());
+        assertEquals(2, streaks.getLongest());
+    }
+
+    @Test
+    void currentStreakStartsYesterdayWhenTodayHasNoLog() {
+        StreakSummary streaks = service.streaks(List.of(
+                log(LocalDate.now().minusDays(1)), log(LocalDate.now().minusDays(2)),
+                log(LocalDate.now().minusDays(4))));
+        assertEquals(2, streaks.getCurrent());
+        assertEquals(2, streaks.getLongest());
+    }
+
+    @Test
+    void aGapEndsTheCurrentStreakButLongestStreakIsRetained() {
+        StreakSummary streaks = service.streaks(List.of(
+                log(LocalDate.now()), log(LocalDate.now().minusDays(2)),
+                log(LocalDate.now().minusDays(3))));
+        assertEquals(1, streaks.getCurrent());
+        assertEquals(2, streaks.getLongest());
+    }
+
+    @Test
+    void multipleLogsOnOneDateCountAsOneStreakDay() {
+        StreakSummary streaks = service.streaks(List.of(log(LocalDate.now()), log(LocalDate.now())));
+        assertEquals(1, streaks.getCurrent());
+        assertEquals(1, streaks.getLongest());
+    }
+
+    @Test
+    void logsOlderThanYesterdayDoNotKeepCurrentStreakAlive() {
+        StreakSummary streaks = service.streaks(List.of(
+                log(LocalDate.now().minusDays(3)), log(LocalDate.now().minusDays(2))));
+        assertEquals(0, streaks.getCurrent());
+        assertEquals(2, streaks.getLongest());
+    }
+
+    private TimeLog log(LocalDate date) {
+        TimeLog timeLog = new TimeLog();
+        timeLog.setStart(LocalDateTime.of(date, java.time.LocalTime.NOON));
+        return timeLog;
     }
 }
