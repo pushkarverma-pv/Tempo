@@ -4,7 +4,7 @@ Java web app built with plain Jakarta Servlets, JSP and JDBC (no Spring / Spring
 
 [![Build](https://github.com/pushkarverma-pv/Tempo/actions/workflows/build.yml/badge.svg)](https://github.com/pushkarverma-pv/Tempo/actions/workflows/build.yml)
 
-Live demo: [PASTE_YOUR_RENDER_LINK_HERE](PASTE_YOUR_RENDER_LINK_HERE)
+Live demo: [PASTE_YOUR_RENDER_LINK_HERE](https://tempo-4rnv.onrender.com)
 
 **Team:** Javizz - Pushkar Verma (leader), Pratik Pandey, Vaibhav Gupta
 **Course:** Java Programming - Galgotias University x GUVI-HCL, B.Tech CSE (2029 batch), Topic 66
