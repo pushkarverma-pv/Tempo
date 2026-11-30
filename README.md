@@ -14,7 +14,7 @@ Live demo: [PASTE_YOUR_RENDER_LINK_HERE](https://tempo-4rnv.onrender.com)
 | Name | Role | Contributions |
 |---|---|---|
 | Pushkar Verma | Team lead | Deployed and worked on project fully |
-| Pratik Pandey | Team member | Drawn the roadmap for he project and helped in making |
+| Pratik Pandey | Team member | Drawn the roadmap for the project and helped in making |
 | Vaibhav Gupta | Team member | Prepared Presentation for the project and helped in making |
 
 ## Tech stack
