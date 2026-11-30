@@ -99,7 +99,7 @@ The schema is in 3NF: entities are separated by meaning, no repeating groups are
 - `idx_time_logs_goal_id`: speeds log lookup, sums and deletion cascades.
 - `idx_time_logs_start_time`: speeds 7-day charts and streak-oriented date queries.
 
-`schema.sql` creates each plain index. `SchemaInit` checks database metadata before executing index statements, making startup idempotent for H2 in MySQL mode and MySQL 8.
+`schema.sql` creates each plain index. `SchemaInit` checks database metadata before executing index statements, making startup idempotent for H2 in MySQL mode and MySQL.
 
 ## Connectivity
 

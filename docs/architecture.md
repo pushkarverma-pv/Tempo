@@ -1,5 +1,9 @@
 # Architecture
 
+## Runtime stack
+
+Tempo is built with plain Jakarta Servlets, JSP and JDBC. It uses Java 25, Jakarta Servlet API 6.0.0, Jakarta Servlet JSP JSTL API 3.0.0 with implementation 3.0.1, H2 2.2.224, MySQL Connector/J 8.3.0, HikariCP 6.2.1 and jBCrypt 0.4. It is packaged as a Maven WAR for Tomcat 10.1 and tested with JUnit Jupiter 5.10.2 and JaCoCo Maven plugin 0.8.14.
+
 ## Layer diagram
 
 ```mermaid

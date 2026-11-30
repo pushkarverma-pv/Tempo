@@ -1,14 +1,35 @@
 # Tempo - Time Management and Goal Setting Tool
 
+Java web app built with plain Jakarta Servlets, JSP and JDBC (no Spring / Spring Boot), packaged as a Maven WAR for Tomcat 10.1.
+
 [![Build](https://github.com/pushkarverma-pv/Tempo/actions/workflows/build.yml/badge.svg)](https://github.com/pushkarverma-pv/Tempo/actions/workflows/build.yml)
 
-Live demo: `<RENDER_URL>`
+Live demo: [PASTE_YOUR_RENDER_LINK_HERE](PASTE_YOUR_RENDER_LINK_HERE)
 
-Java Servlets + JSP + JDBC web application (Maven WAR, Tomcat 10.1, Java 25 LTS+).
-Database: embedded **H2** by default (zero setup) or **MySQL 8** (one line to switch).
+**Team:** Javizz - Pushkar Verma (leader), Pratik Pandey, Vaibhav Gupta
+**Course:** Java Programming - Galgotias University x GUVI-HCL, B.Tech CSE (2029 batch), Topic 66
 
-**Team:** [Team name] - [Member 1 (leader)], [Member 2], [Member 3], [Member 4]
-**Course:** Java Programming, Galgotias University x GUVI-HCL, B.Tech CSE (2029 batch) - Topic 66
+## Team & contributions
+
+| Name | Role | Contributions |
+|---|---|---|
+| Pushkar Verma | Team lead | To be updated |
+| Pratik Pandey | Team member | To be updated |
+| Vaibhav Gupta | Team member | To be updated |
+
+## Tech stack
+
+- Java 25
+- Jakarta Servlet API 6.0.0
+- Jakarta Servlet JSP JSTL API 3.0.0 and implementation 3.0.1
+- H2 2.2.224
+- MySQL Connector/J 8.3.0
+- HikariCP 6.2.1
+- jBCrypt 0.4
+- JUnit Jupiter 5.10.2
+- JaCoCo Maven plugin 0.8.14
+
+The project deliberately does not use Spring or Spring Boot.
 
 ## What it does
 - **User:** register / sign in, set goals (name, type, target hours, deadline), log time (start, end, goal), see progress bars and a summary, get deadline reminders, export time logs as CSV, and track current and longest activity streaks. Change password at any time. Passwords use BCrypt, with automatic upgrade for existing SHA-256 hashes, and all POST forms are protected by CSRF tokens.
@@ -50,7 +71,7 @@ The included `Dockerfile` builds the WAR and runs it on Tomcat, so nothing needs
 
 1. Push this repo to GitHub.
 2. On render.com: **New -> Blueprint** (or **New -> Web Service**), pick the repo, runtime **Docker**, plan **Free**.
-   Set environment variables `PORT=8080` and `ADMIN_PASSWORD=<your own password>`.
+   Set environment variables `PORT=8080` and `ADMIN_PASSWORD` to a strong password of your choosing.
 3. Wait for the build (about 5-10 minutes). Render gives you a public `https://....onrender.com` link.
 
 Free-plan notes (check Render's current terms): the service sleeps when idle and takes up to a minute to wake;
@@ -59,7 +80,7 @@ To keep data permanently, create a free hosted MySQL (for example Aiven or TiDB 
 `DB_URL` (format `jdbc:mysql://HOST:PORT/DBNAME?sslMode=REQUIRED`), `DB_USER`, `DB_PASSWORD`.
 
 ## Tests
-Run `mvn clean test` to execute the JUnit 5 test suite. It covers:
+Run `mvn clean test` to execute the JUnit Jupiter 5.10.2 test suite. It covers:
 - Unit tests: `GoalTest`, `ProgressServiceTest`, `JsonUtilTest`, `PasswordUtilTest`, `ValidatorTest`, `CsrfUtilTest`, and `CsvUtilTest`.
 - H2 DAO integration tests: `UserDAOTest`, `GoalDAOTest`, `GoalTypeDAOTest`, and `TimeLogDAOTest`.
 
@@ -87,4 +108,12 @@ Additional page screenshots are stored in `docs/screenshots/`. Generate or refre
 | User features | `UserServlet` - CSV export and streak summaries through `ProgressService` |
 | Servlets and web integration | `AuthServlet`, `UserServlet`, `AdminServlet`, `PasswordServlet`, `HttpSession`, JSP + JSTL |
 | UI design and responsiveness | Mobile-first CSS variables, 360/768/1280 layouts, accessible forms, contained tables, responsive Chart.js charts and labelled navigation |
-| Code quality and testing | JUnit 5 unit and DAO integration tests; JaCoCo report at `target/site/jacoco/index.html`; GitHub Actions `mvn -B clean verify` |
+| Code quality and testing | JUnit Jupiter 5.10.2 unit and DAO integration tests; JaCoCo 0.8.14 report at `target/site/jacoco/index.html`; GitHub Actions `mvn -B clean verify` |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, branch, commit, testing and pull request guidelines.
+
+## License
+
+Tempo is licensed under the MIT License. See [LICENSE](LICENSE).
